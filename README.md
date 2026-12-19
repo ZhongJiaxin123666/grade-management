@@ -87,6 +87,23 @@ https://grade-shared.app.workbuddy.host/?sharecode=JHGLO7IV5J
 
 **注意：链接必须携带 `?sharecode=JHGLO7IV5J` 参数，否则接口请求会被拒绝（403）。** 所有人共用同一份数据，教师录入后其他人刷新即可看到最新数据。
 
+> 当前在线演示（本人重新部署版）：`https://grade-shared-py.app.workbuddy.host/?sharecode=CF7T76YGNJ`
+
+### 方式 4：Python 共享版本地一键运行（零依赖）
+
+`shared/` 目录是一份**可直接运行**的部署文件：`main.py`（后端）+ `index.html`（前端）+ `data.json`（初始数据）。只用 Python 标准库，无需安装任何第三方包。
+
+```bash
+cd shared
+python main.py
+# 浏览器打开 http://127.0.0.1:3000
+```
+
+- 默认端口 `3000`，可用环境变量修改：`PORT=8080 python main.py`。
+- Windows 用户可直接双击 `shared/启动共享版.bat` 一键启动并打开浏览器。
+- 数据保存在 `shared/data.json`，删除该文件后重启会自动生成初始数据（30 名学生、87 条成绩）。
+- 需部署到线上时，把 `shared/` 目录作为项目根目录，入口为 `main.py`。
+
 ---
 
 ## 四、技术架构
@@ -110,7 +127,7 @@ https://grade-shared.app.workbuddy.host/?sharecode=JHGLO7IV5J
 | 端 | 账号 | 密码 |
 | --- | --- | --- |
 | 教师端 | `admin` / `teacher` | `123456` |
-| 学生端（线上） | `20260003` | `123456` |
+| 学生端（线上） | `20260003` 等 `20260001`~`20260030` | `123456` |
 
 在线版预置 30 名学生、87 条成绩记录，学号为 `20260001` ~ `20260030`。
 
