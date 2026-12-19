@@ -1,0 +1,1331 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<script src="local-api.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>学生成绩管理系统</title>
+<script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
+<style>
+  :root{
+    --primary:#2563eb; --primary-dark:#1d4ed8; --primary-light:#dbeafe;
+    --bg:#f1f5f9; --card:#ffffff; --text:#0f172a; --muted:#64748b;
+    --border:#e2e8f0; --danger:#dc2626; --danger-bg:#fef2f2;
+    --success:#16a34a; --success-bg:#f0fdf4; --warn:#d97706; --warn-bg:#fffbeb;
+    --shadow:0 1px 3px rgba(0,0,0,.08),0 1px 2px rgba(0,0,0,.04);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Microsoft YaHei",sans-serif;
+       background:var(--bg);color:var(--text);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
+  button,input,select{font-family:inherit;font-size:16px}
+  button{cursor:pointer}
+  .hidden{display:none !important}
+
+  /* ---------- 登录 ---------- */
+  #loginView{min-height:100vh;display:flex;align-items:center;justify-content:center;
+    background:linear-gradient(135deg,#1e3a8a 0%,#2563eb 55%,#3b82f6 100%);padding:20px}
+  .login-card{background:#fff;border-radius:20px;box-shadow:0 20px 60px rgba(0,0,0,.25);
+    width:100%;max-width:420px;padding:40px 36px}
+  .login-logo{width:64px;height:64px;border-radius:16px;background:var(--primary-light);
+    display:flex;align-items:center;justify-content:center;margin:0 auto 18px}
+  .login-logo svg{width:36px;height:36px;stroke:var(--primary)}
+  .login-card h1{text-align:center;font-size:24px;margin-bottom:6px}
+  .login-card .sub{text-align:center;color:var(--muted);font-size:14px;margin-bottom:28px}
+  .field{margin-bottom:18px}
+  .field label{display:block;font-size:14px;font-weight:600;margin-bottom:7px;color:#334155}
+  .field input{width:100%;height:48px;padding:0 14px;border:1.5px solid var(--border);
+    border-radius:10px;outline:none;transition:.2s}
+  .field input:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-light)}
+  .btn{height:44px;padding:0 18px;border:none;border-radius:9px;font-weight:600;
+    display:inline-flex;align-items:center;justify-content:center;gap:7px;transition:.15s}
+  .btn-primary{background:var(--primary);color:#fff}
+  .btn-primary:hover{background:var(--primary-dark)}
+  .btn-primary:disabled{opacity:.6;cursor:not-allowed}
+  .btn-ghost{background:#fff;color:var(--text);border:1.5px solid var(--border)}
+  .btn-ghost:hover{background:#f8fafc}
+  .btn-danger{background:var(--danger-bg);color:var(--danger)}
+  .btn-danger:hover{background:#fee2e2}
+  .btn svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .btn-login{width:100%;height:50px;font-size:16px;margin-top:6px}
+  .login-hint{margin-top:20px;padding:12px 14px;background:#f8fafc;border-radius:9px;
+    font-size:13px;color:var(--muted);text-align:center;border:1px dashed var(--border)}
+  .login-err{color:var(--danger);font-size:13px;text-align:center;min-height:20px;margin-top:8px}
+  /* 登录端切换 Tab */
+  .login-tabs{display:flex;gap:6px;background:#f1f5f9;padding:5px;border-radius:12px;margin-bottom:24px}
+  .login-tab{flex:1;height:42px;border:none;background:transparent;border-radius:9px;cursor:pointer;
+    font-size:15px;font-weight:700;color:var(--muted);display:flex;align-items:center;justify-content:center;gap:7px;transition:.2s}
+  .login-tab svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .login-tab.active{background:#fff;color:var(--primary);box-shadow:0 2px 8px rgba(0,0,0,.08)}
+  .role-badge{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;
+    padding:4px 10px;border-radius:20px;margin-left:8px}
+  .role-badge.teacher{background:#eef2ff;color:#4f46e5}
+  .role-badge.student{background:#ecfdf5;color:#059669}
+  /* 学生端隐藏教师专属元素（默认显示，仅学生端隐藏） */
+  body.is-student .teacher-only,
+  body.is-student .teacher-only-block{display:none !important}
+  /* 教师端隐藏学生专属元素（默认显示，仅教师端隐藏） */
+  body.is-teacher .student-only{display:none !important}
+
+  /* ---------- 主框架 ---------- */
+  #appView{min-height:100vh;display:flex;flex-direction:column}
+  .topbar{height:60px;background:#fff;border-bottom:1px solid var(--border);
+    display:flex;align-items:center;padding:0 24px;gap:14px;position:sticky;top:0;z-index:30}
+  .topbar .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px}
+  .topbar .brand svg{width:26px;height:26px;stroke:var(--primary);fill:none;stroke-width:2}
+  .topbar .spacer{flex:1}
+  .status{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);
+    padding:5px 10px;background:#f8fafc;border-radius:20px}
+  .status .dot{width:8px;height:8px;border-radius:50%;background:var(--success)}
+  .status.offline .dot{background:var(--warn)}
+  .user-chip{display:flex;align-items:center;gap:8px;font-size:13px;color:#334155}
+  .avatar{width:32px;height:32px;border-radius:50%;background:var(--primary-light);
+    color:var(--primary);display:flex;align-items:center;justify-content:center;font-weight:700}
+
+  .layout{display:flex;flex:1;min-height:0}
+  .sidebar{width:220px;background:#fff;border-right:1px solid var(--border);
+    padding:20px 14px;flex-shrink:0}
+  .nav-item{display:flex;align-items:center;gap:11px;padding:12px 14px;border-radius:10px;
+    color:#475569;font-weight:600;font-size:14px;margin-bottom:4px;cursor:pointer;transition:.15s}
+  .nav-item:hover{background:#f8fafc}
+  .nav-item.active{background:var(--primary-light);color:var(--primary-dark)}
+  .nav-item svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .main{flex:1;padding:24px;min-width:0;max-width:1400px;margin:0 auto;width:100%}
+
+  .page-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:12px}
+  .page-head h2{font-size:22px}
+  .page-head .desc{color:var(--muted);font-size:13px;margin-top:3px}
+
+  .card{background:var(--card);border-radius:14px;box-shadow:var(--shadow);padding:20px;margin-bottom:18px}
+  .card h3{font-size:16px;margin-bottom:14px;display:flex;align-items:center;gap:8px}
+  .card h3 svg{width:18px;height:18px;stroke:var(--primary);fill:none;stroke-width:2}
+
+  /* 统计卡 */
+  .stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}
+  .stat{background:#fff;border-radius:14px;padding:18px 20px;box-shadow:var(--shadow);position:relative;overflow:hidden}
+  .stat .label{font-size:13px;color:var(--muted);margin-bottom:8px}
+  .stat .value{font-size:28px;font-weight:700;line-height:1}
+  .stat .unit{font-size:14px;color:var(--muted);font-weight:500;margin-left:3px}
+  .stat .ic{position:absolute;right:16px;top:16px;width:40px;height:40px;border-radius:10px;
+    display:flex;align-items:center;justify-content:center}
+  .stat .ic svg{width:21px;height:21px;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .stat.blue .ic{background:var(--primary-light)} .stat.blue .ic svg{stroke:var(--primary)}
+  .stat.green .ic{background:var(--success-bg)} .stat.green .ic svg{stroke:var(--success)}
+  .stat.red .ic{background:var(--danger-bg)} .stat.red .ic svg{stroke:var(--danger)}
+  .stat.amber .ic{background:var(--warn-bg)} .stat.amber .ic svg{stroke:var(--warn)}
+
+  /* 今天要处理 */
+  .today-card{border-left:4px solid var(--danger)}
+  .today-list{display:flex;flex-direction:column;gap:9px}
+  .today-item{display:flex;align-items:center;gap:12px;padding:11px 13px;background:var(--danger-bg);
+    border-radius:9px;font-size:14px}
+  .today-item .tag{background:var(--danger);color:#fff;font-size:11px;font-weight:700;
+    padding:2px 8px;border-radius:5px;white-space:nowrap}
+  .today-item .txt{flex:1;min-width:0}
+  .today-item .txt b{color:var(--danger)}
+  .today-item .btn{padding:0 12px;height:34px;font-size:13px}
+  .today-empty{display:flex;align-items:center;gap:9px;padding:14px;background:var(--success-bg);
+    border-radius:9px;color:var(--success);font-weight:600;font-size:14px}
+  .today-empty svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2}
+
+  /* 工具栏 */
+  .toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
+  .search{position:relative;flex:1;min-width:200px;max-width:340px}
+  .search input{width:100%;height:42px;padding:0 14px 0 40px;border:1.5px solid var(--border);
+    border-radius:9px;outline:none}
+  .search input:focus{border-color:var(--primary)}
+  .search svg{position:absolute;left:13px;top:12px;width:18px;height:18px;stroke:var(--muted);
+    fill:none;stroke-width:2}
+  .toolbar .spacer{flex:1}
+
+  /* 表格 */
+  .table-wrap{overflow-x:auto}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{padding:12px 14px;text-align:left;border-bottom:1px solid var(--border);white-space:nowrap}
+  th{color:var(--muted);font-weight:600;font-size:13px;background:#f8fafc}
+  tr:last-child td{border-bottom:none}
+  tbody tr:hover{background:#fafcff}
+  .badge{display:inline-block;padding:2px 9px;border-radius:20px;font-size:12px;font-weight:600}
+  .badge.pass{background:var(--success-bg);color:var(--success)}
+  .badge.fail{background:var(--danger-bg);color:var(--danger)}
+  .badge.exc{background:var(--primary-light);color:var(--primary-dark)}
+  .badge.cls{background:#f1f5f9;color:#475569}
+  .row-actions{display:flex;gap:6px}
+  .icon-btn{width:32px;height:32px;border:none;background:#f1f5f9;border-radius:7px;
+    display:flex;align-items:center;justify-content:center;color:#475569}
+  .icon-btn:hover{background:#e2e8f0}
+  .icon-btn.del:hover{background:var(--danger-bg);color:var(--danger)}
+  .icon-btn svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .empty{text-align:center;padding:40px 20px;color:var(--muted)}
+  .empty svg{width:44px;height:44px;stroke:#cbd5e1;fill:none;stroke-width:1.5;margin-bottom:10px}
+
+  /* 柱状图 */
+  .chart{display:flex;align-items:flex-end;gap:18px;height:180px;padding:10px 6px 0}
+  .bar-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:7px;height:100%;justify-content:flex-end}
+  .bar{width:100%;max-width:52px;border-radius:7px 7px 0 0;background:linear-gradient(180deg,#60a5fa,#2563eb);
+    min-height:4px;transition:height .4s}
+  .bar .val{font-size:12px;font-weight:700;color:var(--primary-dark);margin-bottom:2px}
+  .bar-label{font-size:12px;color:var(--muted);text-align:center;max-width:90px;line-height:1.2}
+
+  /* 弹窗 */
+  .modal-mask{position:fixed;inset:0;background:rgba(15,23,42,.5);display:flex;
+    align-items:center;justify-content:center;z-index:100;padding:20px}
+  .modal{background:#fff;border-radius:16px;width:100%;max-width:480px;padding:26px;
+    box-shadow:0 20px 60px rgba(0,0,0,.3);max-height:90vh;overflow-y:auto}
+  .modal h3{font-size:19px;margin-bottom:18px}
+  .modal .foot{display:flex;justify-content:flex-end;gap:10px;margin-top:22px}
+  .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+
+  .toast{position:fixed;bottom:26px;left:50%;transform:translateX(-50%);
+    background:#0f172a;color:#fff;padding:12px 20px;border-radius:10px;font-size:14px;
+    z-index:200;box-shadow:0 8px 24px rgba(0,0,0,.25);opacity:0;transition:.25s;pointer-events:none}
+  .toast.show{opacity:1;bottom:36px}
+
+  /* 个人成绩分析 */
+  .an-hero{display:flex;align-items:center;gap:14px;background:linear-gradient(135deg,#2563eb,#3b82f6);
+    color:#fff;border-radius:12px;padding:18px 20px;margin-bottom:16px}
+  .an-hero .av{width:52px;height:52px;border-radius:50%;background:rgba(255,255,255,.22);
+    display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700;flex-shrink:0}
+  .an-hero .nm{font-size:19px;font-weight:700}
+  .an-hero .meta{font-size:12.5px;opacity:.9;margin-top:3px}
+  .an-metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:18px}
+  .an-metric{background:#f8fafc;border-radius:10px;padding:12px 10px;text-align:center}
+  .an-metric .v{font-size:20px;font-weight:700;line-height:1.1}
+  .an-metric .l{font-size:11px;color:var(--muted);margin-top:5px}
+  .an-sec-title{font-size:13px;font-weight:700;color:#334155;margin:4px 0 12px;
+    display:flex;align-items:center;gap:7px}
+  .an-sec-title svg{width:16px;height:16px;stroke:var(--primary);fill:none;stroke-width:2}
+  .an-row{margin-bottom:13px}
+  .an-row .top{display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px}
+  .an-row .top b{font-weight:600}
+  .an-track{height:14px;background:#eef2f7;border-radius:7px;position:relative;overflow:hidden}
+  .an-bar{height:100%;border-radius:7px;transition:width .4s}
+  .an-avg-line{position:absolute;top:-2px;bottom:-2px;width:2px;background:#64748b;opacity:.75}
+  .an-legend{display:flex;gap:16px;font-size:11px;color:var(--muted);margin-top:8px;justify-content:flex-end}
+  .an-legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+  .an-tags{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+  .an-tag{padding:6px 11px;border-radius:8px;font-size:12.5px;font-weight:600}
+  .an-tag.strong{background:var(--success-bg);color:var(--success)}
+  .an-tag.weak{background:var(--danger-bg);color:var(--danger)}
+  .an-tag.even{background:#f1f5f9;color:#475569}
+  .an-note{font-size:12px;color:var(--muted);line-height:1.6;background:#f8fafc;
+    border-radius:8px;padding:10px 12px;margin-top:6px}
+  .an-advice-list{display:flex;flex-direction:column;gap:9px}
+  .an-advice{display:flex;gap:10px;align-items:flex-start;border-radius:9px;padding:10px 12px;font-size:12.5px;line-height:1.6}
+  .an-advice .ai{flex-shrink:0;width:22px;height:22px;border-radius:6px;display:flex;align-items:center;justify-content:center;margin-top:1px}
+  .an-advice .ai svg{width:14px;height:14px;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .an-advice .tx{flex:1;min-width:0}
+  .an-advice.good{background:var(--success-bg);color:#166534}
+  .an-advice.good .ai{background:var(--success)} .an-advice.good .ai svg{stroke:#fff}
+  .an-advice.warn{background:var(--warn-bg);color:#92400e}
+  .an-advice.warn .ai{background:var(--warn)} .an-advice.warn .ai svg{stroke:#fff}
+  .an-advice.danger{background:var(--danger-bg);color:#991b1b}
+  .an-advice.danger .ai{background:var(--danger)} .an-advice.danger .ai svg{stroke:#fff}
+  .an-advice.info{background:#eff6ff;color:#1e40af}
+  .an-advice.info .ai{background:var(--primary)} .an-advice.info .ai svg{stroke:#fff}
+  .modal.wide{max-width:620px}
+
+  /* AI 助手 */
+  .ai-fab{position:fixed;right:24px;bottom:24px;width:58px;height:58px;border-radius:50%;
+    background:linear-gradient(135deg,#7c3aed,#2563eb);color:#fff;border:none;z-index:60;
+    display:flex;align-items:center;justify-content:center;box-shadow:0 8px 24px rgba(37,99,235,.45);
+    transition:transform .2s,box-shadow .2s}
+  .ai-fab:hover{transform:scale(1.08);box-shadow:0 12px 30px rgba(37,99,235,.55)}
+  .ai-fab svg{width:28px;height:28px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .ai-fab .badge-dot{position:absolute;top:6px;right:6px;width:12px;height:12px;border-radius:50%;
+    background:#22c55e;border:2px solid #fff}
+  .ai-panel{position:fixed;right:24px;bottom:94px;width:380px;height:540px;max-height:calc(100vh - 120px);
+    background:#fff;border-radius:18px;box-shadow:0 12px 48px rgba(0,0,0,.22);z-index:61;
+    display:flex;flex-direction:column;overflow:hidden;transform-origin:bottom right;
+    transition:opacity .2s,transform .2s}
+  .ai-panel.hidden{display:flex !important;opacity:0;transform:scale(.9) translateY(12px);pointer-events:none}
+  .ai-head{padding:16px 18px;background:linear-gradient(135deg,#7c3aed,#2563eb);color:#fff;
+    display:flex;align-items:center;gap:11px;flex-shrink:0}
+  .ai-head .bot{width:40px;height:40px;border-radius:11px;background:rgba(255,255,255,.2);
+    display:flex;align-items:center;justify-content:center}
+  .ai-head .bot svg{width:24px;height:24px;stroke:#fff;fill:none;stroke-width:2}
+  .ai-head .t1{font-weight:700;font-size:15px}
+  .ai-head .t2{font-size:11.5px;opacity:.85;margin-top:2px}
+  .ai-head .spacer{flex:1}
+  .ai-head .mini{width:30px;height:30px;border:none;background:rgba(255,255,255,.18);
+    border-radius:8px;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer}
+  .ai-head .mini svg{width:17px;height:17px;stroke:#fff;fill:none;stroke-width:2}
+  .ai-msgs{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:12px;background:#f8fafc}
+  .ai-msg{max-width:88%;padding:10px 13px;border-radius:12px;font-size:13.5px;line-height:1.65;word-break:break-word}
+  .ai-msg.user{align-self:flex-end;background:var(--primary);color:#fff;border-bottom-right-radius:4px}
+  .ai-msg.bot{align-self:flex-start;background:#fff;color:var(--text);box-shadow:var(--shadow);border-bottom-left-radius:4px}
+  .ai-msg b{color:var(--primary-dark)}
+  .ai-msg.user b{color:#fff}
+  .ai-msg.typing{color:var(--muted);font-style:italic}
+  .ai-quick{display:flex;flex-wrap:wrap;gap:6px;padding:0 16px 10px;background:#f8fafc}
+  .ai-quick button{border:1px solid var(--border);background:#fff;color:#475569;border-radius:16px;
+    padding:5px 11px;font-size:12px;cursor:pointer}
+  .ai-quick button:hover{border-color:var(--primary);color:var(--primary)}
+  .ai-input{padding:12px 14px;border-top:1px solid var(--border);background:#fff;display:flex;gap:8px;flex-shrink:0}
+  .ai-input input{flex:1;height:42px;padding:0 13px;border:1.5px solid var(--border);border-radius:10px;outline:none;font-size:16px}
+  .ai-input input:focus{border-color:var(--primary)}
+  .ai-input button{width:42px;height:42px;border:none;border-radius:10px;background:var(--primary);color:#fff;
+    display:flex;align-items:center;justify-content:center;cursor:pointer}
+  .ai-input button svg{width:19px;height:19px;stroke:#fff;fill:none;stroke-width:2}
+  @media(max-width:768px){
+    .ai-fab{right:16px;bottom:80px;width:52px;height:52px}
+    .ai-panel{right:12px;left:12px;width:auto;bottom:140px;height:60vh}
+  }
+
+  .bottom-nav{display:none}
+
+  /* ---------- 移动端 ---------- */
+  @media(max-width:768px){
+    .topbar{padding:0 16px;height:56px}
+    .topbar .brand span{font-size:15px}
+    .status{display:none}
+    .sidebar{display:none}
+    .main{padding:16px 14px 90px}
+    .stats-grid{grid-template-columns:repeat(2,1fr);gap:10px}
+    .stat{padding:14px}
+    .stat .value{font-size:23px}
+    .page-head h2{font-size:19px}
+    .grid-2{grid-template-columns:1fr}
+    .bottom-nav{display:flex;position:fixed;bottom:0;left:0;right:0;height:64px;background:#fff;
+      border-top:1px solid var(--border);z-index:40;padding-bottom:env(safe-area-inset-bottom)}
+    .bottom-nav .nav-item{flex:1;flex-direction:column;gap:3px;padding:8px 2px;margin:0;
+      border-radius:0;font-size:11px;justify-content:center}
+    .bottom-nav .nav-item.active{background:transparent;color:var(--primary)}
+    .bottom-nav .nav-item svg{width:21px;height:21px}
+    .modal{padding:20px}
+  }
+</style>
+</head>
+<body>
+
+<!-- ============ 登录页 ============ -->
+<div id="loginView">
+  <div class="login-card">
+    <div class="login-logo">
+      <svg viewBox="0 0 24 24"><path d="M22 10L12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
+    </div>
+    <h1>学生成绩管理系统</h1>
+    <div class="sub">Student Grade Management System</div>
+    <div class="login-tabs">
+      <button type="button" class="login-tab active" data-endpoint="teacher">
+        <svg viewBox="0 0 24 24"><path d="M22 10L12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>教师端
+      </button>
+      <button type="button" class="login-tab" data-endpoint="student">
+        <svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>学生端
+      </button>
+    </div>
+    <div class="field">
+      <label for="loginUser" id="loginUserLabel">用户名</label>
+      <input id="loginUser" type="text" autocomplete="username" placeholder="请输入用户名" value="admin">
+    </div>
+    <div class="field">
+      <label for="loginPass">密码</label>
+      <input id="loginPass" type="password" autocomplete="current-password" placeholder="请输入密码" value="123456">
+    </div>
+    <button class="btn btn-primary btn-login" id="loginBtn">登 录</button>
+    <div class="login-err" id="loginErr"></div>
+    <div class="login-hint" id="loginHint">教师演示账号：<b>admin / 123456</b>　或　<b>teacher / 123456</b></div>
+  </div>
+</div>
+
+<!-- ============ 主应用 ============ -->
+<div id="appView" class="hidden">
+  <header class="topbar">
+    <div class="brand">
+      <svg viewBox="0 0 24 24"><path d="M22 10L12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
+      <span>学生成绩管理系统</span>
+    </div>
+    <div class="spacer"></div>
+    <div class="status" id="statusChip"><span class="dot"></span><span id="statusText">已连接</span></div>
+    <div class="user-chip">
+      <div class="avatar" id="avatar">管</div>
+      <span id="userName">管理员</span>
+      <span class="role-badge teacher" id="roleBadge">教师端</span>
+    </div>
+    <button class="icon-btn" id="logoutBtn" title="退出登录" style="margin-left:6px">
+      <svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>
+    </button>
+  </header>
+
+  <div class="layout">
+    <!-- PC 侧边栏 -->
+    <aside class="sidebar" id="sidebarNav">
+      <div class="nav-item active" data-view="overview">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>概览
+      </div>
+      <div class="nav-item teacher-only-block" data-view="students">
+        <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>学生管理
+      </div>
+      <div class="nav-item" data-view="scores">
+        <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg>成绩管理
+      </div>
+      <div class="nav-item" data-view="stats">
+        <svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 16l4-5 3 3 5-7"/></svg>数据统计
+      </div>
+    </aside>
+
+    <main class="main">
+      <!-- 概览 -->
+      <section id="view-overview">
+        <div class="page-head">
+          <div><h2>概览</h2><div class="desc" id="overviewDesc">成绩概况与待处理事项</div></div>
+          <button class="btn btn-ghost teacher-only" id="exportBtn">
+            <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>导出 JSON 备份
+          </button>
+          <button class="btn btn-primary student-only" id="myAnalysisBtn">
+            <svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/></svg>我的成绩分析
+          </button>
+        </div>
+        <div class="stats-grid" id="statsGrid"></div>
+        <div class="card today-card teacher-only-block">
+          <h3><svg viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><path d="M12 9v4M12 17h.01"/></svg>今天要处理</h3>
+          <div class="today-list" id="todayList"></div>
+        </div>
+        <div class="card">
+          <h3><svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 16l4-5 3 3 5-7"/></svg>各科平均分</h3>
+          <div class="chart" id="subjectChart"></div>
+        </div>
+      </section>
+
+      <!-- 学生管理 -->
+      <section id="view-students" class="hidden">
+        <div class="page-head">
+          <div><h2>学生管理</h2><div class="desc">添加、编辑、查询学生信息</div></div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap" class="teacher-only-actions">
+            <button class="btn btn-primary teacher-only" id="addStudentBtn">
+              <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>添加学生
+            </button>
+            <button class="btn btn-ghost teacher-only" id="enrollBtn2">
+              <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="8.5" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>添加学生及成绩
+            </button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="toolbar">
+            <div class="search">
+              <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+              <input id="studentSearch" type="text" placeholder="搜索姓名 / 学号 / 班级">
+            </div>
+            <div class="spacer"></div>
+            <span style="font-size:13px;color:var(--muted)" id="studentCount"></span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>学号</th><th>姓名</th><th>性别</th><th>班级</th><th>联系电话</th><th>操作</th></tr></thead>
+              <tbody id="studentTable"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 成绩管理 -->
+      <section id="view-scores" class="hidden">
+        <div class="page-head">
+          <div><h2>成绩管理</h2><div class="desc">查询与录入学生成绩</div></div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap" class="teacher-only-actions">
+            <button class="btn btn-primary teacher-only" id="enrollBtn">
+              <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="8.5" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>添加学生及成绩
+            </button>
+            <button class="btn btn-ghost teacher-only" id="addScoreBtn">
+              <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>仅录入成绩
+            </button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="toolbar">
+            <div class="search">
+              <svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+              <select id="scoreStudentFilter" style="width:100%;height:42px;padding:0 12px;border:1.5px solid var(--border);border-radius:9px;outline:none">
+                <option value="">全部学生</option>
+              </select>
+            </div>
+            <input id="scoreSubjectFilter" type="text" placeholder="按科目筛选" style="height:42px;padding:0 12px;border:1.5px solid var(--border);border-radius:9px;outline:none;width:160px">
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>学生</th><th>科目</th><th>成绩</th><th>评级</th><th>学期</th><th>考试日期</th><th>操作</th></tr></thead>
+              <tbody id="scoreTable"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 数据统计 -->
+      <section id="view-stats" class="hidden">
+        <div class="page-head"><div><h2>数据统计</h2><div class="desc">成绩分布与科目表现</div></div></div>
+        <div class="stats-grid" id="statsGrid2"></div>
+        <div class="card">
+          <h3><svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 16l4-5 3 3 5-7"/></svg>科目平均分之最</h3>
+          <div class="chart" id="subjectChart2"></div>
+        </div>
+        <div class="card">
+          <h3><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4l3 3"/></svg>成绩分布</h3>
+          <div id="distribution"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 移动端底部导航 -->
+  <nav class="bottom-nav">
+    <div class="nav-item active" data-view="overview">
+      <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>概览
+    </div>
+    <div class="nav-item" data-view="students">
+      <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>学生
+    </div>
+    <div class="nav-item" data-view="scores">
+      <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/></svg>成绩
+    </div>
+    <div class="nav-item" data-view="stats">
+      <svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 16l4-5 3 3 5-7"/></svg>统计
+    </div>
+  </nav>
+</div>
+
+<!-- 弹窗容器 -->
+<div id="modalRoot"></div>
+<!-- AI 助手：右下角悬浮 -->
+<button class="ai-fab" id="aiFab" title="AI 成绩助手">
+  <svg viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 8V5a2 2 0 012-2h2"/><circle cx="16.5" cy="3" r="1"/><path d="M9 13h.01M15 13h.01M9 17h6"/></svg>
+  <span class="badge-dot"></span>
+</button>
+<div class="ai-panel hidden" id="aiPanel">
+  <div class="ai-head">
+    <div class="bot"><svg viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 8V5a2 2 0 012-2h2"/><circle cx="16.5" cy="3" r="1"/><path d="M9 13h.01M15 13h.01M9 17h6"/></svg></div>
+    <div><div class="t1">成绩助手</div><div class="t2">在线 · 基于系统数据智能问答</div></div>
+    <div class="spacer"></div>
+    <button class="mini" id="aiClose" title="关闭"><svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+  </div>
+  <div class="ai-msgs" id="aiMsgs">
+    <div class="ai-msg bot">你好！我是<b>成绩助手</b>，可以帮你查询学生成绩、不及格情况、班级排名、科目分析等。试着点下面的问题，或直接输入吧～</div>
+  </div>
+  <div class="ai-quick" id="aiQuick">
+    <button data-ai-q="谁不及格">谁不及格？</button>
+    <button data-ai-q="班级排名">班级排名</button>
+    <button data-ai-q="全班及格率">全班及格率</button>
+    <button data-ai-q="张三的成绩">张三的成绩</button>
+  </div>
+  <div class="ai-input">
+    <input id="aiQuestion" type="text" placeholder="输入你的问题...">
+    <button id="aiSend" title="发送"><svg viewBox="0 0 24 24"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg></button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============================================================
+ * 学生成绩管理系统 前端逻辑
+ * 架构：数据层(api) → 计算层(derive) → 渲染层(render*)
+ * 所有渲染由统一入口 refreshAll() 调度，渲染函数之间互不调用。
+ * ============================================================ */
+
+/* ---------- 状态 ---------- */
+var state = {
+  token: '',
+  user: '',
+  role: '',
+  sid: 0,          // 学生端登录学生的 id
+  realName: '',    // 显示姓名
+  students: [],
+  scores: [],
+  stats: null,
+  keyword: '',
+  studentFilter: '',
+  subjectFilter: '',
+  view: 'overview',
+  handled: {}   // 今日已处理（按日期）
+};
+
+var STORAGE_KEY = 'wb_sms_handled';
+
+/* ---------- 工具 ---------- */
+function $(id){ return document.getElementById(id); }
+/* 平均分统一保留一位小数 */
+function fmt1(v){ var n = Number(v); return isFinite(n) ? n.toFixed(1) : '0.0'; }
+function isTeacher(){ return state.role === '管理员' || state.role === '教师'; }
+/* 根据当前角色切换 body class，控制教师/学生专属元素显隐 */
+function applyRole(){
+  if(isTeacher()){
+    document.body.classList.add('is-teacher');
+    document.body.classList.remove('is-student');
+  }else{
+    document.body.classList.add('is-student');
+    document.body.classList.remove('is-teacher');
+  }
+  var badge = $('roleBadge');
+  if(badge){
+    if(isTeacher()){
+      badge.textContent = '教师端';
+      badge.className = 'role-badge teacher';
+    }else{
+      badge.textContent = '学生端';
+      badge.className = 'role-badge student';
+    }
+  }
+  var desc = $('overviewDesc');
+  if(desc) desc.textContent = isTeacher() ? '成绩概况与待处理事项' : '我的成绩概况';
+  if(!isTeacher()){
+    var sh = $('studentSearch'); if(sh) sh.placeholder = '搜索我的记录';
+    var quick = $('aiQuick');
+    if(quick) quick.innerHTML =
+      '<button data-ai-q="我的成绩">我的成绩</button>' +
+      '<button data-ai-q="我有没有不及格">我有没有不及格</button>' +
+      '<button data-ai-q="我的排名">我的排名</button>' +
+      '<button data-ai-q="帮助">帮助</button>';
+  }
+}
+function esc(s){
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  });
+}
+function todayStr(){
+  var d = new Date();
+  return d.getFullYear() + '-' + ('0'+(d.getMonth()+1)).slice(-2) + '-' + ('0'+d.getDate()).slice(-2);
+}
+function toast(msg){
+  var t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(function(){ t.classList.remove('show'); }, 2400);
+}
+function loadHandled(){
+  try{
+    var raw = localStorage.getItem(STORAGE_KEY);
+    var obj = raw ? JSON.parse(raw) : {};
+    if(obj.date !== todayStr()) obj = {date: todayStr(), ids: {}};
+    state.handled = obj.ids || {};
+  }catch(e){ state.handled = {}; }
+}
+function saveHandled(){
+  try{ localStorage.setItem(STORAGE_KEY, JSON.stringify({date: todayStr(), ids: state.handled})); }
+  catch(e){}
+}
+
+/* ---------- 数据层 ---------- */
+function api(method, path, body){
+  var headers = {'Content-Type':'application/json'};
+  if(state.token) headers['X-Token'] = state.token;
+  return fetch(path, {
+    method: method,
+    headers: headers,
+    body: body ? JSON.stringify(body) : undefined
+  }).then(function(r){ return r.text().then(function(t){
+    try{ return JSON.parse(t); }catch(e){ return {ok:false, msg:'服务器响应异常'}; }
+  });})
+  .catch(function(){ return {ok:false, msg:'无法连接服务器', offline:true}; });
+}
+
+function loadAll(){
+  return Promise.all([
+    api('GET','/api/students?keyword=' + encodeURIComponent(state.keyword)),
+    api('GET','/api/scores'),
+    api('GET','/api/stats')
+  ]).then(function(res){
+    if(!res[0].ok){ if(res[0].msg && res[0].msg.indexOf('登录') >= 0) doLogout(); return false; }
+    state.students = res[0].data || [];
+    state.scores   = res[1].data || [];
+    state.stats    = res[2];
+    setOnline(true);
+    return true;
+  }).catch(function(){ setOnline(false); return false; });
+}
+
+function setOnline(ok){
+  var chip = $('statusChip');
+  if(!chip) return;
+  if(ok){ chip.classList.remove('offline'); $('statusText').textContent = '已连接'; }
+  else { chip.classList.add('offline'); $('statusText').textContent = '离线模式'; }
+}
+
+/* ---------- 计算层 ---------- */
+function deriveAlerts(){
+  var alerts = [];
+  var byStudent = {};
+  state.scores.forEach(function(s){
+    if(!byStudent[s.student_id]) byStudent[s.student_id] = [];
+    byStudent[s.student_id].push(s);
+  });
+  // 不及格预警
+  state.scores.forEach(function(s){
+    if(s.score < 60 && !state.handled['score_' + s.id]){
+      alerts.push({
+        key: 'score_' + s.id,
+        type: '不及格',
+        html: '<b>' + esc(s.student_name) + '</b> 的「' + esc(s.subject) + '」仅 <b>' + s.score + ' 分</b>，需重点关注'
+      });
+    }
+  });
+  // 未录入成绩的学生
+  state.students.forEach(function(st){
+    if(!byStudent[st.id] && !state.handled['nostu_' + st.id]){
+      alerts.push({
+        key: 'nostu_' + st.id,
+        type: '待录入',
+        html: '<b>' + esc(st.name) + '</b> 暂无成绩记录，请及时录入'
+      });
+    }
+  });
+  return alerts;
+}
+
+function renderStatCards(){
+  var st = state.stats || {};
+  var avg = fmt1(st.avg != null ? st.avg : 0);
+  var failCount = state.scores.filter(function(s){ return s.score < 60; }).length;
+  var cards = [
+    {label:'学生总数', value: st.total_students != null ? st.total_students : 0, unit:'人', cls:'blue',
+     icon:'<path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M16 3.13a4 4 0 010 7.75"/>'},
+    {label:'成绩记录', value: st.total_scores != null ? st.total_scores : 0, unit:'条', cls:'green',
+     icon:'<path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/>'},
+    {label:'平均成绩', value: avg, unit:'分', cls:'amber',
+     icon:'<path d="M3 3v18h18"/><path d="M7 16l4-5 3 3 5-7"/>'},
+    {label:'不及格', value: failCount, unit:'人次', cls:'red',
+     icon:'<path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><path d="M12 9v4M12 17h.01"/>'}
+  ];
+  var html = cards.map(function(c){
+    return '<div class="stat ' + c.cls + '">' +
+      '<div class="label">' + c.label + '</div>' +
+      '<div class="value">' + c.value + '<span class="unit">' + c.unit + '</span></div>' +
+      '<div class="ic"><svg viewBox="0 0 24 24">' + c.icon + '</svg></div></div>';
+  }).join('');
+  $('statsGrid').innerHTML = html;
+  $('statsGrid2').innerHTML = html;
+}
+
+function renderToday(){
+  var alerts = deriveAlerts();
+  var box = $('todayList');
+  if(!alerts.length){
+    box.innerHTML = '<div class="today-empty"><svg viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><path d="M22 4L12 14.01l-3-3"/></svg>今天没有需要处理的异常，一切正常</div>';
+    return;
+  }
+  box.innerHTML = alerts.map(function(a){
+    return '<div class="today-item">' +
+      '<span class="tag">' + a.type + '</span>' +
+      '<span class="txt">' + a.html + '</span>' +
+      '<button class="btn btn-ghost" data-handle="' + esc(a.key) + '">标记已处理</button>' +
+      '</div>';
+  }).join('');
+}
+
+function renderChart(elId){
+  var el = $(elId);
+  if(!el) return;
+  var subs = (state.stats && state.stats.subjects) || [];
+  if(!subs.length){ el.innerHTML = '<div class="empty">暂无成绩数据</div>'; return; }
+  var max = 100;
+  el.innerHTML = subs.map(function(s){
+    var h = Math.max(4, Math.round(s.avg / max * 140));
+    return '<div class="bar-col">' +
+      '<div class="bar" style="height:' + h + 'px"><div class="val">' + fmt1(s.avg) + '</div></div>' +
+      '<div class="bar-label">' + esc(s.name) + '</div></div>';
+  }).join('');
+}
+
+function renderStudents(){
+  var tbody = $('studentTable');
+  if(!state.students.length){
+    tbody.innerHTML = '<tr><td colspan="6"><div class="empty"><svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/></svg><div>暂无学生数据，点击「添加学生」开始</div></div></td></tr>';
+    $('studentCount').textContent = '';
+    return;
+  }
+  $('studentCount').textContent = isTeacher() ? ('共 ' + state.students.length + ' 名学生') : ('共 ' + state.students.length + ' 条记录');
+  tbody.innerHTML = state.students.map(function(s){
+    var editDel = isTeacher() ?
+        '<button class="icon-btn" data-edit-stu="' + s.id + '" title="编辑"><svg viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></button>' +
+        '<button class="icon-btn del" data-del-stu="' + s.id + '" title="删除"><svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/></svg></button>' : '';
+    var analysisBtn = '<button class="icon-btn" data-score-stu="' + s.id + '" title="成绩分析"><svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/></svg></button>';
+    return '<tr>' +
+      '<td>' + esc(s.student_no) + '</td>' +
+      '<td><b>' + esc(s.name) + '</b></td>' +
+      '<td>' + esc(s.gender || '-') + '</td>' +
+      '<td><span class="badge cls">' + esc(s.class_name || '-') + '</span></td>' +
+      '<td>' + esc(s.phone || '-') + '</td>' +
+      '<td><div class="row-actions">' + editDel + analysisBtn +
+      '</div></td></tr>';
+  }).join('');
+}
+
+function renderStudentFilter(){
+  var sel = $('scoreStudentFilter');
+  var cur = sel.value;
+  sel.innerHTML = '<option value="">全部学生</option>' + state.students.map(function(s){
+    return '<option value="' + s.id + '">' + esc(s.name) + '（' + esc(s.student_no) + '）</option>';
+  }).join('');
+  sel.value = cur;
+}
+
+function renderScores(){
+  var tbody = $('scoreTable');
+  var list = state.scores.filter(function(s){
+    if(state.studentFilter && String(s.student_id) !== state.studentFilter) return false;
+    if(state.subjectFilter && s.subject.indexOf(state.subjectFilter) < 0) return false;
+    return true;
+  });
+  if(!list.length){
+    tbody.innerHTML = '<tr><td colspan="7"><div class="empty"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/></svg><div>暂无符合条件的成绩记录</div></div></td></tr>';
+    return;
+  }
+  tbody.innerHTML = list.map(function(s){
+    var badge = s.score >= 90 ? '<span class="badge exc">优秀</span>'
+              : s.score >= 60 ? '<span class="badge pass">及格</span>'
+              : '<span class="badge fail">不及格</span>';
+    var color = s.score >= 60 ? 'color:var(--success)' : 'color:var(--danger)';
+    var delBtn = isTeacher() ? '<button class="icon-btn del" data-del-score="' + s.id + '" title="删除"><svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/></svg></button>' : '';
+    return '<tr>' +
+      '<td><b>' + esc(s.student_name) + '</b></td>' +
+      '<td>' + esc(s.subject) + '</td>' +
+      '<td style="font-weight:700;' + color + '">' + s.score + '</td>' +
+      '<td>' + badge + '</td>' +
+      '<td>' + esc(s.term || '-') + '</td>' +
+      '<td>' + esc(s.exam_date || '-') + '</td>' +
+      '<td>' + delBtn + '</td>' +
+      '</tr>';
+  }).join('');
+}
+
+function renderDistribution(){
+  var buckets = [
+    {name:'优秀 90-100', min:90, max:101, color:'#2563eb'},
+    {name:'良好 80-89',  min:80, max:90,  color:'#16a34a'},
+    {name:'中等 70-79',  min:70, max:80,  color:'#d97706'},
+    {name:'及格 60-69',  min:60, max:70,  color:'#0891b2'},
+    {name:'不及格 <60',  min:-1, max:60,  color:'#dc2626'}
+  ];
+  var total = state.scores.length || 1;
+  $('distribution').innerHTML = buckets.map(function(b){
+    var n = state.scores.filter(function(s){ return s.score >= b.min && s.score < b.max; }).length;
+    var pct = Math.round(n / total * 100);
+    return '<div style="margin-bottom:14px">' +
+      '<div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px">' +
+        '<span>' + b.name + '</span><span style="color:var(--muted)">' + n + ' 人次 · ' + pct + '%</span></div>' +
+      '<div style="height:10px;background:#f1f5f9;border-radius:6px;overflow:hidden">' +
+        '<div style="height:100%;width:' + pct + '%;background:' + b.color + ';border-radius:6px;transition:width .4s"></div>' +
+      '</div></div>';
+  }).join('');
+}
+
+/* ---------- 统一刷新入口 ---------- */
+function refreshAll(){
+  renderStatCards();
+  renderToday();
+  renderChart('subjectChart');
+  renderChart('subjectChart2');
+  renderStudents();
+  renderStudentFilter();
+  renderScores();
+  renderDistribution();
+  document.querySelectorAll('.nav-item').forEach(function(n){
+    n.classList.toggle('active', n.dataset.view === state.view);
+  });
+  ['overview','students','scores','stats'].forEach(function(v){
+    $('view-' + v).classList.toggle('hidden', v !== state.view);
+  });
+}
+
+/* ---------- 视图切换 ---------- */
+function switchView(v){
+  state.view = v;
+  try{ history.replaceState(null, '', '#' + v); }catch(e){}
+  refreshAll();
+  window.scrollTo(0,0);
+}
+
+/* ---------- 弹窗 ---------- */
+function openModal(html, wide){
+  $('modalRoot').innerHTML = '<div class="modal-mask" id="modalMask"><div class="modal' + (wide ? ' wide' : '') + '">' + html + '</div></div>';
+  $('modalMask').addEventListener('click', function(e){ if(e.target.id === 'modalMask') closeModal(); });
+}
+function closeModal(){ $('modalRoot').innerHTML = ''; }
+
+function studentForm(st){
+  st = st || {};
+  openModal(
+    '<h3>' + (st.id ? '编辑学生' : '添加学生') + '</h3>' +
+    '<div class="field"><label>姓名 *</label><input id="fName" value="' + esc(st.name || '') + '" placeholder="请输入姓名"></div>' +
+    '<div class="grid-2">' +
+      '<div class="field"><label>学号</label><input id="fNo" value="' + esc(st.student_no || '') + '" placeholder="如 20260001"></div>' +
+      '<div class="field"><label>性别</label><select id="fGender" style="width:100%;height:48px;padding:0 12px;border:1.5px solid var(--border);border-radius:10px">' +
+        '<option value="男"' + (st.gender === '男' ? ' selected' : '') + '>男</option>' +
+        '<option value="女"' + (st.gender === '女' ? ' selected' : '') + '>女</option></select></div>' +
+    '</div>' +
+    '<div class="field"><label>班级</label><input id="fClass" value="' + esc(st.class_name || '') + '" placeholder="如 计算机2401班"></div>' +
+    '<div class="field"><label>联系电话</label><input id="fPhone" value="' + esc(st.phone || '') + '" placeholder="手机号"></div>' +
+    '<div class="foot"><button class="btn btn-ghost" id="modalCancel">取消</button>' +
+      '<button class="btn btn-primary" id="modalSave">保存</button></div>'
+  );
+  $('modalCancel').onclick = closeModal;
+  $('modalSave').onclick = function(){
+    var body = {
+      name: $('fName').value.trim(),
+      student_no: $('fNo').value.trim(),
+      gender: $('fGender').value,
+      class_name: $('fClass').value.trim(),
+      phone: $('fPhone').value.trim()
+    };
+    if(!body.name){ toast('请输入姓名'); return; }
+    var path = st.id ? '/api/student?id=' + st.id : '/api/students';
+    var method = st.id ? 'PUT' : 'POST';
+    api(method, path, body).then(function(r){
+      if(r.ok){ toast(r.msg || '保存成功'); closeModal(); loadAll().then(refreshAll); }
+      else toast(r.msg || '保存失败');
+    });
+  };
+}
+
+/* 学生个人成绩分析面板 */
+function openAnalysis(id){
+  api('GET','/api/analysis?id=' + id).then(function(r){
+    if(!r.ok){ toast(r.msg || '分析数据加载失败'); return; }
+    var subs = r.subjects || [];
+    var maxScore = 100;
+    var strong = subs.filter(function(s){ return s.diff > 0; });
+    var weak = subs.filter(function(s){ return s.diff < 0; });
+
+    // 各科对比条：个人成绩条 + 班级平均标线
+    var barsHtml = subs.length ? subs.map(function(s){
+      var w = Math.max(2, Math.round(s.score / maxScore * 100));
+      var avgPos = Math.min(100, Math.max(0, Math.round(s.class_avg / maxScore * 100)));
+      var color = s.score >= 90 ? '#2563eb' : s.score >= 60 ? '#16a34a' : '#dc2626';
+      return '<div class="an-row">' +
+        '<div class="top"><b>' + esc(s.name) + '</b>' +
+          '<span style="color:' + color + ';font-weight:700">' + s.score + ' 分</span></div>' +
+        '<div class="an-track">' +
+          '<div class="an-bar" style="width:' + w + '%;background:' + color + '"></div>' +
+          '<div class="an-avg-line" style="left:' + avgPos + '%" title="班级平均 ' + fmt1(s.class_avg) + '"></div>' +
+        '</div></div>';
+    }).join('') : '<div class="an-note">该学生暂无成绩记录，无法生成分析。</div>';
+
+    // 强弱项标签
+    var tagsHtml = '';
+    if(strong.length){
+      tagsHtml += '<div style="font-size:12px;color:var(--muted);margin-bottom:6px">优于班级平均</div><div class="an-tags">' +
+        strong.map(function(s){ return '<span class="an-tag strong">' + esc(s.name) + ' +' + s.diff.toFixed(1) + '</span>'; }).join('') + '</div>';
+    }
+    if(weak.length){
+      tagsHtml += '<div style="font-size:12px;color:var(--muted);margin-bottom:6px">低于班级平均</div><div class="an-tags">' +
+        weak.map(function(s){ return '<span class="an-tag weak">' + esc(s.name) + ' ' + s.diff.toFixed(1) + '</span>'; }).join('') + '</div>';
+    }
+    if(!strong.length && !weak.length && subs.length){
+      tagsHtml = '<div class="an-tags"><span class="an-tag even">各科与班级平均持平</span></div>';
+    }
+
+    var rankText = r.ranked > 0 ? (r.rank + ' / ' + r.ranked) : '—';
+
+    // 学习建议列表（后端生成）
+    var advice = r.advice || [];
+    var advIcon = {
+      good:'<path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><path d="M22 4L12 14.01l-3-3"/>',
+      warn:'<path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><path d="M12 9v4M12 17h.01"/>',
+      danger:'<path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><path d="M12 9v4M12 17h.01"/>',
+      info:'<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>'
+    };
+    var advHtml = advice.length ? advice.map(function(a){
+      var t = a.type || 'info';
+      return '<div class="an-advice ' + t + '">' +
+        '<span class="ai"><svg viewBox="0 0 24 24">' + (advIcon[t] || advIcon.info) + '</svg></span>' +
+        '<span class="tx">' + esc(a.text) + '</span></div>';
+    }).join('') : '<div class="an-note">暂无建议。</div>';
+
+    openModal(
+      '<h3>个人成绩分析</h3>' +
+      '<div class="an-hero">' +
+        '<div class="av">' + esc((r.name || '学').charAt(0)) + '</div>' +
+        '<div><div class="nm">' + esc(r.name) + '</div>' +
+        '<div class="meta">学号 ' + esc(r.student_no || '-') + '　·　' + esc(r.class_name || '-') + '</div></div>' +
+      '</div>' +
+      '<div class="an-metrics">' +
+        '<div class="an-metric"><div class="v" style="color:var(--primary)">' + fmt1(r.avg) + '</div><div class="l">平均分</div></div>' +
+        '<div class="an-metric"><div class="v" style="color:var(--success)">' + r.max + '</div><div class="l">最高分</div></div>' +
+        '<div class="an-metric"><div class="v" style="color:var(--danger)">' + r.min + '</div><div class="l">最低分</div></div>' +
+        '<div class="an-metric"><div class="v">' + rankText + '</div><div class="l">班级排名</div></div>' +
+      '</div>' +
+      '<div class="an-sec-title"><svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 16l4-5 3 3 5-7"/></svg>各科成绩 vs 班级平均</div>' +
+      barsHtml +
+      '<div class="an-legend"><span><i style="background:#2563eb"></i>个人成绩</span><span><i style="background:#64748b"></i>班级平均</span></div>' +
+      '<div style="height:1px;background:var(--border);margin:18px 0"></div>' +
+      '<div class="an-sec-title"><svg viewBox="0 0 24 24"><path d="M12 2l2.4 7.4H22l-6 4.4 2.3 7.2L12 16.8 5.7 21l2.3-7.2-6-4.4h7.6z"/></svg>学科优劣势</div>' +
+      tagsHtml +
+      '<div style="height:1px;background:var(--border);margin:16px 0"></div>' +
+      '<div class="an-sec-title"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 22h4M12 2a7 7 0 00-4 12.7V17h8v-2.3A7 7 0 0012 2z"/></svg>学习建议</div>' +
+      '<div class="an-advice-list">' + advHtml + '</div>' +
+      '<div style="font-size:12px;color:var(--muted);margin-top:12px">共 ' + r.count + ' 条成绩记录　·　及格率 ' + r.pass_rate + '%　·　优秀 ' + r.exc_count + ' 科</div>' +
+      '<div class="foot">' +
+        '<button class="btn btn-ghost" id="anViewScores">查看成绩明细</button>' +
+        '<button class="btn btn-primary" id="modalCancel">关闭</button></div>',
+      true
+    );
+    $('modalCancel').onclick = closeModal;
+    $('anViewScores').onclick = function(){
+      closeModal();
+      switchView('scores');
+      state.studentFilter = String(id);
+      $('scoreStudentFilter').value = String(id);
+      renderScores();
+    };
+  });
+}
+
+function enrollForm(){
+  var today = todayStr();
+  openModal(
+    '<h3>添加学生及成绩</h3>' +
+    '<div style="font-size:12px;color:var(--muted);margin:-8px 0 16px;line-height:1.6">' +
+      '一次填写学生信息与成绩。若学号已存在，将自动更新该学生信息并追加成绩；否则新建学生。</div>' +
+    '<div style="font-size:13px;font-weight:700;color:var(--primary);margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid var(--border)">① 学生信息</div>' +
+    '<div class="grid-2">' +
+      '<div class="field"><label>姓名 *</label><input id="eName" placeholder="请输入姓名"></div>' +
+      '<div class="field"><label>学号</label><input id="eNo" placeholder="如 20260001"></div>' +
+    '</div>' +
+    '<div class="grid-2">' +
+      '<div class="field"><label>性别</label><select id="eGender" style="width:100%;height:48px;padding:0 12px;border:1.5px solid var(--border);border-radius:10px">' +
+        '<option value="男">男</option><option value="女">女</option></select></div>' +
+      '<div class="field"><label>班级</label><input id="eClass" placeholder="如 计算机2401班"></div>' +
+    '</div>' +
+    '<div class="field"><label>联系电话</label><input id="ePhone" placeholder="手机号"></div>' +
+    '<div style="font-size:13px;font-weight:700;color:var(--primary);margin:18px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--border)">② 成绩信息</div>' +
+    '<div class="grid-2">' +
+      '<div class="field"><label>科目 *</label><input id="eSubject" placeholder="如 高等数学"></div>' +
+      '<div class="field"><label>成绩 *</label><input id="eScore" type="number" min="0" max="100" step="0.5" placeholder="0-100"></div>' +
+    '</div>' +
+    '<div class="grid-2">' +
+      '<div class="field"><label>学期</label><input id="eTerm" value="2024-1" placeholder="如 2024-1"></div>' +
+      '<div class="field"><label>考试日期</label><input id="eDate" type="date" value="' + today + '"></div>' +
+    '</div>' +
+    '<div class="foot"><button class="btn btn-ghost" id="modalCancel">取消</button>' +
+      '<button class="btn btn-primary" id="modalSave">添加</button></div>'
+  );
+  $('modalCancel').onclick = closeModal;
+  $('modalSave').onclick = function(){
+    var body = {
+      name: $('eName').value.trim(),
+      student_no: $('eNo').value.trim(),
+      gender: $('eGender').value,
+      class_name: $('eClass').value.trim(),
+      phone: $('ePhone').value.trim(),
+      subject: $('eSubject').value.trim(),
+      score: $('eScore').value,
+      term: $('eTerm').value.trim(),
+      exam_date: $('eDate').value
+    };
+    if(!body.name){ toast('请输入学生姓名'); return; }
+    if(!body.subject){ toast('请输入科目'); return; }
+    if(body.score === '' || parseFloat(body.score) < 0 || parseFloat(body.score) > 100){ toast('成绩需在 0-100 之间'); return; }
+    $('modalSave').disabled = true;
+    api('POST','/api/enroll',body).then(function(r){
+      $('modalSave').disabled = false;
+      if(r.ok){
+        toast(r.msg || '添加成功');
+        closeModal();
+        loadAll().then(function(){ switchView('scores'); });
+      } else toast(r.msg || '添加失败');
+    });
+  };
+}
+
+function scoreForm(preId){
+  var opts = state.students.map(function(s){
+    return '<option value="' + s.id + '"' + (String(s.id) === String(preId) ? ' selected' : '') + '>' +
+           esc(s.name) + '（' + esc(s.student_no) + '）</option>';
+  }).join('');
+  var today = todayStr();
+  openModal(
+    '<h3>录入成绩</h3>' +
+    '<div class="field"><label>学生 *</label><select id="gStudent" style="width:100%;height:48px;padding:0 12px;border:1.5px solid var(--border);border-radius:10px">' +
+      '<option value="">请选择学生</option>' + opts + '</select></div>' +
+    '<div class="grid-2">' +
+      '<div class="field"><label>科目 *</label><input id="gSubject" placeholder="如 高等数学"></div>' +
+      '<div class="field"><label>成绩 *</label><input id="gScore" type="number" min="0" max="100" step="0.5" placeholder="0-100"></div>' +
+    '</div>' +
+    '<div class="grid-2">' +
+      '<div class="field"><label>学期</label><input id="gTerm" value="2024-1" placeholder="如 2024-1"></div>' +
+      '<div class="field"><label>考试日期</label><input id="gDate" type="date" value="' + today + '"></div>' +
+    '</div>' +
+    '<div class="foot"><button class="btn btn-ghost" id="modalCancel">取消</button>' +
+      '<button class="btn btn-primary" id="modalSave">保存</button></div>'
+  );
+  $('modalCancel').onclick = closeModal;
+  $('modalSave').onclick = function(){
+    var body = {
+      student_id: $('gStudent').value,
+      subject: $('gSubject').value.trim(),
+      score: $('gScore').value,
+      term: $('gTerm').value.trim(),
+      exam_date: $('gDate').value
+    };
+    if(!body.student_id || !body.subject || body.score === ''){ toast('请填写学生、科目和成绩'); return; }
+    if(parseFloat(body.score) < 0 || parseFloat(body.score) > 100){ toast('成绩需在 0-100 之间'); return; }
+    api('POST','/api/scores',body).then(function(r){
+      if(r.ok){ toast(r.msg || '录入成功'); closeModal(); loadAll().then(refreshAll); }
+      else toast(r.msg || '录入失败');
+    });
+  };
+}
+
+function confirmBox(msg, onYes){
+  openModal(
+    '<h3>确认操作</h3>' +
+    '<div style="color:#475569;font-size:14px;line-height:1.7">' + msg + '</div>' +
+    '<div class="foot"><button class="btn btn-ghost" id="modalCancel">取消</button>' +
+      '<button class="btn btn-danger" id="modalYes">确认删除</button></div>'
+  );
+  $('modalCancel').onclick = closeModal;
+  $('modalYes').onclick = function(){ closeModal(); onYes(); };
+}
+
+/* ---------- 登录 / 退出 ---------- */
+function currentEndpoint(){
+  var t = document.querySelector('.login-tab.active');
+  return t ? t.getAttribute('data-endpoint') : 'teacher';
+}
+function applyLoginResult(r){
+  state.token = r.token;
+  state.user = (r.endpoint === 'student' && r.name) ? r.name : r.username;
+  state.role = r.role;
+  state.sid = r.student_id || 0;
+  state.realName = r.name || r.username;
+  try{ sessionStorage.setItem('wb_sms_login', JSON.stringify({
+    token:r.token, username:r.username, role:r.role,
+    student_id:r.student_id || 0, name:r.name || r.username,
+    endpoint:r.endpoint || 'teacher'
+  })); }catch(e){}
+  $('loginView').classList.add('hidden');
+  $('appView').classList.remove('hidden');
+  $('userName').textContent = state.user;
+  $('avatar').textContent = (state.user || '用').charAt(0).toUpperCase();
+  applyRole();
+  loadHandled();
+  loadAll().then(function(){ switchView('overview'); });
+}
+function doLogin(){
+  var u = $('loginUser').value.trim();
+  var p = $('loginPass').value;
+  var endpoint = currentEndpoint();
+  if(!u || !p){ $('loginErr').textContent = '请输入' + (endpoint === 'student' ? '学号和密码' : '用户名和密码'); return; }
+  $('loginBtn').disabled = true;
+  $('loginBtn').textContent = '登录中...';
+  api('POST','/api/login',{username:u, password:p, endpoint:endpoint}).then(function(r){
+    $('loginBtn').disabled = false;
+    $('loginBtn').textContent = '登 录';
+    if(r.ok){
+      applyLoginResult(r);
+    } else {
+      $('loginErr').textContent = r.msg || '登录失败';
+    }
+  });
+}
+function doLogout(){
+  api('POST','/api/logout',{}).then(function(){
+    state.token=''; state.user=''; state.role=''; state.sid=0; state.realName='';
+    try{ sessionStorage.removeItem('wb_sms_login'); }catch(e){}
+    $('appView').classList.add('hidden');
+    $('loginView').classList.remove('hidden');
+    $('loginErr').textContent = '';
+  });
+}
+
+/* ---------- 事件绑定（DOMContentLoaded 后一次性绑定） ---------- */
+function bindEvents(){
+  $('loginBtn').onclick = doLogin;
+  $('loginPass').addEventListener('keydown', function(e){ if(e.key === 'Enter') doLogin(); });
+
+  // 登录端切换
+  document.querySelectorAll('.login-tab').forEach(function(tab){
+    tab.onclick = function(){
+      document.querySelectorAll('.login-tab').forEach(function(t){ t.classList.remove('active'); });
+      tab.classList.add('active');
+      var ep = tab.getAttribute('data-endpoint');
+      var lbl = $('loginUserLabel'), input = $('loginUser'), hint = $('loginHint');
+      $('loginErr').textContent = '';
+      if(ep === 'student'){
+        lbl.textContent = '学号';
+        input.placeholder = '请输入学号';
+        input.value = '20260003';
+        hint.innerHTML = '学生演示账号：<b>20260003 / 123456</b>（王强）　默认密码 123456';
+      }else{
+        lbl.textContent = '用户名';
+        input.placeholder = '请输入用户名';
+        input.value = 'admin';
+        hint.innerHTML = '教师演示账号：<b>admin / 123456</b>　或　<b>teacher / 123456</b>';
+      }
+    };
+  });
+
+  $('logoutBtn').onclick = doLogout;
+  $('myAnalysisBtn').onclick = function(){
+    if(state.sid) openAnalysis(state.sid);
+    else if(state.students.length) openAnalysis(state.students[0].id);
+    else toast('暂无成绩记录');
+  };
+  $('exportBtn').onclick = function(){
+    api('GET','/api/export').then(function(r){
+      var blob = new Blob([JSON.stringify(r, null, 2)], {type:'application/json'});
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = '学生成绩备份_' + todayStr() + '.json';
+      a.click();
+      URL.revokeObjectURL(a.href);
+      toast('备份已导出');
+    });
+  };
+
+  document.querySelectorAll('.nav-item').forEach(function(n){
+    n.onclick = function(){
+      var v = n.dataset.view;
+      if(!isTeacher() && v === 'students') v = 'overview';  // 学生端不提供学生管理
+      switchView(v);
+    };
+  });
+
+  $('addStudentBtn').onclick = function(){ studentForm(null); };
+  $('addScoreBtn').onclick = function(){ scoreForm(state.studentFilter || null); };
+  $('enrollBtn').onclick = function(){ enrollForm(); };
+  $('enrollBtn2').onclick = function(){ enrollForm(); };
+
+  var searchTimer;
+  $('studentSearch').addEventListener('input', function(e){
+    clearTimeout(searchTimer);
+    var v = e.target.value.trim();
+    searchTimer = setTimeout(function(){ state.keyword = v; loadAll().then(refreshAll); }, 250);
+  });
+
+  $('scoreStudentFilter').onchange = function(e){ state.studentFilter = e.target.value; renderScores(); };
+  $('scoreSubjectFilter').addEventListener('input', function(e){ state.subjectFilter = e.target.value.trim(); renderScores(); });
+
+  // 事件委托：动态生成按钮
+  document.addEventListener('click', function(e){
+    var t = e.target;
+    function closest(attr){ var n = t; while(n && n !== document){ if(n.getAttribute && n.getAttribute(attr) != null) return n; n = n.parentNode; } return null; }
+
+    var edit = closest('data-edit-stu');
+    if(edit){
+      var id = parseInt(edit.getAttribute('data-edit-stu'),10);
+      var st = state.students.filter(function(s){ return s.id === id; })[0];
+      if(st) studentForm(st);
+      return;
+    }
+    var del = closest('data-del-stu');
+    if(del){
+      var did = parseInt(del.getAttribute('data-del-stu'),10);
+      var stu = state.students.filter(function(s){ return s.id === did; })[0];
+      confirmBox('确定删除学生「<b>' + esc(stu ? stu.name : '') + '</b>」吗？该学生的所有成绩也会一并删除，此操作不可恢复。', function(){
+        api('DELETE','/api/student?id=' + did).then(function(r){
+          toast(r.msg || '已删除'); loadAll().then(refreshAll);
+        });
+      });
+      return;
+    }
+    var scoreStu = closest('data-score-stu');
+    if(scoreStu){
+      openAnalysis(parseInt(scoreStu.getAttribute('data-score-stu'), 10));
+      return;
+    }
+    var delScore = closest('data-del-score');
+    if(delScore){
+      var sid = parseInt(delScore.getAttribute('data-del-score'),10);
+      confirmBox('确定删除这条成绩记录吗？此操作不可恢复。', function(){
+        api('DELETE','/api/score?id=' + sid).then(function(r){
+          toast(r.msg || '已删除'); loadAll().then(refreshAll);
+        });
+      });
+      return;
+    }
+    var handle = closest('data-handle');
+    if(handle){
+      var key = handle.getAttribute('data-handle');
+      state.handled[key] = 1;
+      saveHandled();
+      renderToday();
+      toast('已标记为处理');
+      return;
+    }
+    var aiq = closest('data-ai-q');
+    if(aiq){
+      sendAI(aiq.getAttribute('data-ai-q'));
+      return;
+    }
+  });
+
+  /* AI 助手 */
+  $('aiFab').onclick = function(){
+    var p = $('aiPanel');
+    p.classList.toggle('hidden');
+    if(!p.classList.contains('hidden')) $('aiQuestion').focus();
+  };
+  $('aiClose').onclick = function(){ $('aiPanel').classList.add('hidden'); };
+  $('aiSend').onclick = function(){
+    var q = $('aiQuestion').value.trim();
+    if(!q) return;
+    $('aiQuestion').value = '';
+    sendAI(q);
+  };
+  $('aiQuestion').addEventListener('keydown', function(e){
+    if(e.key === 'Enter'){ var q = $('aiQuestion').value.trim(); if(q){ $('aiQuestion').value=''; sendAI(q); } }
+  });
+}
+
+/* ---------- AI 助手对话 ---------- */
+function aiAppend(text, who){
+  var box = $('aiMsgs');
+  var d = document.createElement('div');
+  d.className = 'ai-msg ' + who;
+  d.innerHTML = text;
+  box.appendChild(d);
+  box.scrollTop = box.scrollHeight;
+}
+function sendAI(question){
+  aiAppend(esc(question), 'user');
+  var box = $('aiMsgs');
+  var typing = document.createElement('div');
+  typing.className = 'ai-msg bot typing';
+  typing.textContent = '正在分析数据...';
+  box.appendChild(typing);
+  box.scrollTop = box.scrollHeight;
+
+  api('POST','/api/ai',{question:question}).then(function(r){
+    box.removeChild(typing);
+    if(r.ok) aiAppend(r.answer, 'bot');
+    else aiAppend('抱歉，暂时无法回答（' + esc(r.msg || '未知错误') + '）', 'bot');
+  });
+}
+
+/* ---------- 防御性初始化 ---------- */
+window.addEventListener('DOMContentLoaded', function(){
+  bindEvents();                 // 先绑定静态 DOM 事件
+  loadHandled();
+  setOnline(true);
+  // 恢复会话：刷新页面后若 token 仍有效则直接进入主界面
+  var saved = null;
+  try{ saved = JSON.parse(sessionStorage.getItem('wb_sms_login') || 'null'); }catch(e){}
+  if(saved && saved.token){
+    state.token = saved.token; state.user = saved.name || saved.username;
+    state.role = saved.role; state.sid = saved.student_id || 0;
+    state.realName = saved.name || saved.username;
+    api('GET','/api/check').then(function(r){
+      if(r.ok){
+        $('loginView').classList.add('hidden');
+        $('appView').classList.remove('hidden');
+        $('userName').textContent = state.user;
+        $('avatar').textContent = (state.user || '用').charAt(0).toUpperCase();
+        applyRole();
+        loadAll().then(function(){
+          var hash = (location.hash || '').replace('#','');
+          var target = ['overview','students','scores','stats'].indexOf(hash) >= 0 ? hash : 'overview';
+          if(!isTeacher() && target === 'students') target = 'overview';
+          switchView(target);
+        });
+      }else{
+        state.token='';
+        try{ sessionStorage.removeItem('wb_sms_login'); }catch(e){}
+      }
+    });
+  }else{
+    applyRole();  // 未登录时按教师端默认态初始化 body class
+  }
+});
+</script>
+</body>
+</html>
